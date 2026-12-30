@@ -991,6 +991,7 @@ function renderRound() {
   $("hud-score").textContent = game.score + " pontos";
   $("hud-timer").textContent = "0:00";
   $("progress-bar").style.width = (game.index / game.roundsTotal * 100) + "%";
+  updateBonusBar(0);
   $("game-mode-label").textContent = mode.label;
   $("game-prompt").textContent = roundPrompt(round);
   $("reveal-panel").hidden = true;
@@ -1194,6 +1195,16 @@ function updateAudioToggle() {
   });
 }
 
+function updateBonusBar(elapsed) {
+  var remaining = Math.max(0, 1 - elapsed / SPEED_WINDOW_SECONDS);
+  var bar = $("bonus-bar");
+  var value = $("bonus-value");
+  if (!bar || !value) return;
+  bar.style.width = (remaining * 100) + "%";
+  bar.classList.toggle("is-low", remaining <= 0.25);
+  value.textContent = "+" + Math.round(SPEED_BONUS_MAX * remaining);
+}
+
 function startTimerDisplay() {
   var game = state.game;
   if (game.timerInterval) window.clearInterval(game.timerInterval);
@@ -1201,10 +1212,11 @@ function startTimerDisplay() {
     if (!state.game || !state.game.current) return;
     var current = state.game.current;
     if (current.startedAt && !current.answered) {
-      $("hud-timer").textContent =
-        formatSeconds((Date.now() - current.startedAt) / 1000);
+      var elapsed = (Date.now() - current.startedAt) / 1000;
+      $("hud-timer").textContent = formatSeconds(elapsed);
+      updateBonusBar(elapsed);
     }
-  }, 250);
+  }, 100);
 }
 
 function elapsedSeconds() {

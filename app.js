@@ -1334,6 +1334,25 @@ function buildHints(round) {
     });
   }
 
+  if (mode.id === "album-cover") {
+    hints.push({
+      id: "unblur",
+      label: "Reduzir o desfoque da capa",
+      cost: 10,
+      repeatable: true,
+      reveal: function () {
+        var blur = state.game.current.blur;
+        return blur <= 0
+          ? "O desfoque da capa foi removido."
+          : "O desfoque da capa foi reduzido. Comprar novamente reduz ainda mais.";
+      },
+      apply: function () {
+        var current = state.game.current;
+        current.blur = Math.max(0, (current.blur === null ? 26 : current.blur) - 7);
+      }
+    });
+  }
+
   if (mode.id !== "album-cover" && mode.answerField !== "album" && track.cover) {
     hints.push({
       id: "cover",
@@ -1398,16 +1417,28 @@ function renderHints(round) {
 function buyHint(hint, button) {
   var game = state.game;
   var current = game.current;
-  if (current.answered || current.usedHints[hint.id]) return;
+  if (current.answered) return;
+  if (!hint.repeatable && current.usedHints[hint.id]) return;
+  if (hint.id === "unblur" && current.blur !== null && current.blur <= 0) return;
   current.usedHints[hint.id] = true;
   current.hintCost += hint.cost;
-  button.disabled = true;
-  button.textContent = hint.label + " (utilizada)";
 
   if (hint.apply) hint.apply();
 
+  if (hint.repeatable) {
+    if (current.blur !== null && current.blur <= 0) {
+      button.disabled = true;
+      button.textContent = hint.label + " (utilizada)";
+    } else {
+      button.textContent = hint.label + " (-" + hint.cost + " pontos)";
+    }
+  } else {
+    button.disabled = true;
+    button.textContent = hint.label + " (utilizada)";
+  }
+
   // Cada dica comprada clareia a capa, quando ela está visível.
-  if (current.blur !== null && hint.id !== "cover") {
+  if (current.blur !== null && hint.id !== "cover" && hint.id !== "unblur") {
     current.blur = Math.max(8, current.blur - 5);
   }
   applyBlur();

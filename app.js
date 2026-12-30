@@ -230,6 +230,28 @@ function itunesUrl(path, params) {
   return "https://itunes.apple.com/" + path + "?" + query.toString();
 }
 
+var jsonpCounter = 0;
+function itunesFetch(url) {
+  return fetchJson(url).catch(function () {
+    // Alguns navegadores, em especial o Safari, bloqueiam a leitura
+    // direta da resposta do catálogo. A alternativa oficial é JSONP.
+    return new Promise(function (resolve, reject) {
+      var callbackName = "quizMusicalJsonp" + (++jsonpCounter);
+      var script = document.createElement("script");
+      var timer = setTimeout(function () { cleanup(); reject(new Error("Tempo esgotado.")); }, 15000);
+      function cleanup() {
+        clearTimeout(timer);
+        delete window[callbackName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      window[callbackName] = function (data) { cleanup(); resolve(data); };
+      script.onerror = function () { cleanup(); reject(new Error("Falha na solicitação.")); };
+      script.src = url + (url.indexOf("?") === -1 ? "?" : "&") + "callback=" + callbackName;
+      document.head.appendChild(script);
+    });
+  });
+}
+
 function fetchJson(url, options) {
   return fetch(url, options).then(function (response) {
     if (!response.ok) {
@@ -258,7 +280,7 @@ function normalizeItunesTrack(item) {
 }
 
 function searchArtists(name) {
-  return fetchJson(itunesUrl("search", {
+  return itunesFetch(itunesUrl("search", {
     term: name,
     media: "music",
     entity: "musicArtist",
@@ -272,7 +294,7 @@ function searchArtists(name) {
 }
 
 function loadArtistTracks(artist) {
-  return fetchJson(itunesUrl("lookup", {
+  return itunesFetch(itunesUrl("lookup", {
     id: String(artist.artistId),
     entity: "song",
     limit: "200",
@@ -319,7 +341,7 @@ function matchPreview(track) {
     return Promise.resolve(cached.previewUrl || "");
   }
 
-  return fetchJson(itunesUrl("search", {
+  return itunesFetch(itunesUrl("search", {
     term: track.title + " " + track.artist,
     media: "music",
     entity: "song",
@@ -1787,8 +1809,18 @@ function init() {
     state.installPrompt = event;
     $("install-button").hidden = false;
   });
+  var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (isIos && !isStandalone) $("install-button").hidden = false;
+
   $("install-button").addEventListener("click", function () {
-    if (!state.installPrompt) return;
+    if (!state.installPrompt) {
+      var help = $("install-help");
+      if (help) help.hidden = !help.hidden;
+      return;
+    }
     state.installPrompt.prompt();
     state.installPrompt.userChoice.then(function () {
       state.installPrompt = null;

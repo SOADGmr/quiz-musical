@@ -5,7 +5,7 @@
 // manifesto e ícones) são armazenados em cache. Trechos de áudio e
 // respostas de APIs de música nunca são armazenados.
 
-var CACHE_NAME = "quiz-musical-interface-v6";
+var CACHE_NAME = "quiz-musical-interface-v7";
 
 var INTERFACE_FILES = [
   "./",
@@ -67,21 +67,19 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  // Arquivos da interface: cache primeiro, atualizando em segundo plano.
+  // Arquivos da interface: rede primeiro, para nunca misturar uma
+  // página nova com código antigo em cache. Sem conexão, usa o cache.
   event.respondWith(
-    caches.match(request).then(function (cached) {
-      var network = fetch(request).then(function (response) {
-        if (response && response.ok) {
-          var copy = response.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(request, copy);
-          });
-        }
-        return response;
-      }).catch(function () {
-        return cached;
-      });
-      return cached || network;
+    fetch(request).then(function (response) {
+      if (response && response.ok) {
+        var copy = response.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put(request, copy);
+        });
+      }
+      return response;
+    }).catch(function () {
+      return caches.match(request);
     })
   );
 });

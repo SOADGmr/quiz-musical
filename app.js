@@ -1817,14 +1817,6 @@ function init() {
     playPreview(round.track.previewUrl, null, false);
   });
 
-  $("audio-restart").addEventListener("click", function () {
-    var game = state.game;
-    if (!game) return;
-    var round = game.rounds[game.index];
-    var player = $("player");
-    player.currentTime = 0;
-    playPreview(round.track.previewUrl, null, false);
-  });
 
   $("next-round").addEventListener("click", nextRound);
   $("skip-round").addEventListener("click", function () {

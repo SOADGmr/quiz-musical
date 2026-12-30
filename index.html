@@ -15,7 +15,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="vinyl vinyl-small" aria-hidden="true"><span class="vinyl-center"></span></div>
+        <img class="brand-logo" src="icons/icon-512.png" alt="Logotipo do Quiz Musical" width="96" height="96">
         <h1>Quiz Musical</h1>
         <p class="subtitle">Monte a partida: escolha a fonte, os tipos de pergunta e o nível de dificuldade.</p>
       </div>
@@ -50,22 +50,26 @@
         </div>
 
         <div id="spotify-library" hidden>
-          <h4>Suas playlists</h4>
-          <ul id="playlist-list" class="source-list"></ul>
-          <h4>Mais ouvidos</h4>
-          <p class="muted">Artistas mais ouvidos no período recente. Selecione um artista para jogar com as faixas dele, ou utilize diretamente as suas faixas mais ouvidas.</p>
-          <ul id="top-artists-list" class="source-list"></ul>
-          <div class="actions">
-            <button id="top-tracks-button" class="btn btn-secondary" type="button">Jogar com minhas faixas mais ouvidas</button>
-          </div>
+          <details class="expand-section">
+            <summary>Suas playlists</summary>
+            <ul id="playlist-list" class="source-list"></ul>
+          </details>
+          <details class="expand-section">
+            <summary>Seus artistas mais ouvidos</summary>
+            <ul id="top-artists-list" class="source-list"></ul>
+          </details>
+          <button id="top-tracks-button" class="source-item source-item-action" type="button">
+            <span>Jogar com minhas músicas mais ouvidas</span>
+            <span class="source-meta">Faixas</span>
+          </button>
         </div>
       </div>
 
-      <div class="card" aria-labelledby="manual-title">
-        <div class="card-heading">
+      <details class="card expand-card" aria-labelledby="manual-title">
+        <summary class="expand-summary">
           <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <h3 id="manual-title">Buscar um artista</h3>
-        </div>
+          <span id="manual-title">Buscar um artista</span>
+        </summary>
         <p class="card-text">Jogue com as faixas de um artista específico, sem conta e sem identificação.</p>
         <form id="artist-search-form" class="search-form">
           <label for="artist-search-input">Nome do artista</label>
@@ -76,7 +80,7 @@
         </form>
         <p id="artist-search-status" class="status" role="status"></p>
         <ul id="artist-results" class="source-list"></ul>
-      </div>
+      </details>
 
       <details class="privacy-details">
         <summary id="privacy-title">Privacidade</summary>
@@ -157,22 +161,23 @@
         </div>
 
         <figure id="cover-figure" class="cover-figure" hidden>
-          <img id="cover-image" alt="Capa do álbum com desfoque aplicado" width="320" height="320">
+          <div class="cover-frame">
+            <img id="cover-image" alt="Capa do álbum com desfoque aplicado" width="320" height="320">
+          </div>
           <figcaption id="cover-caption" class="muted"></figcaption>
         </figure>
+
+        <h2 id="game-prompt" class="game-prompt"></h2>
 
         <div id="audio-controls" class="audio-controls">
           <button id="audio-toggle" class="btn btn-primary" type="button" aria-label="Reproduzir trecho de áudio">
             <svg id="audio-toggle-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
             <span id="audio-toggle-label">Reproduzir</span>
           </button>
-          <button id="audio-restart" class="btn btn-secondary" type="button">Ouvir novamente</button>
           <span id="audio-state" class="muted" role="status"></span>
         </div>
 
         <div id="audio-options" class="audio-options" hidden></div>
-
-        <h2 id="game-prompt" class="game-prompt"></h2>
 
         <div id="answer-area">
           <div id="alternatives" class="alternatives" hidden></div>

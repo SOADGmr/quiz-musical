@@ -5,7 +5,7 @@
 // manifesto e ícones) são armazenados em cache. Trechos de áudio e
 // respostas de APIs de música nunca são armazenados.
 
-var CACHE_NAME = "quiz-musical-interface-v1";
+var CACHE_NAME = "quiz-musical-interface-v2";
 
 var INTERFACE_FILES = [
   "./",

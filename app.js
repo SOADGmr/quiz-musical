@@ -971,9 +971,9 @@ function renderRound() {
   };
 
   stopAudio();
-  $("hud-round").textContent = "Rodada " + (game.index + 1) + " de " + game.roundsTotal;
-  $("hud-score").textContent = "Pontuação: " + game.score;
-  $("hud-timer").textContent = "Tempo: 0:00";
+  $("hud-round").textContent = "Rodada " + (game.index + 1) + "/" + game.roundsTotal;
+  $("hud-score").textContent = game.score + " pontos";
+  $("hud-timer").textContent = "0:00";
   $("progress-bar").style.width = (game.index / game.roundsTotal * 100) + "%";
   $("game-mode-label").textContent = mode.label;
   $("game-prompt").textContent = roundPrompt(round);
@@ -1164,6 +1164,9 @@ function updateAudioToggle() {
     $("audio-toggle").setAttribute("aria-label", "Reproduzir trecho de áudio");
   }
 
+  var stage = $("vinyl-stage");
+  if (stage) stage.classList.toggle("is-playing", !player.paused && !player.ended);
+
   var playingLetter = state.game && state.game.current && !player.paused
     ? state.game.current.playingOption
     : null;
@@ -1183,7 +1186,7 @@ function startTimerDisplay() {
     var current = state.game.current;
     if (current.startedAt && !current.answered) {
       $("hud-timer").textContent =
-        "Tempo: " + formatSeconds((Date.now() - current.startedAt) / 1000);
+        formatSeconds((Date.now() - current.startedAt) / 1000);
     }
   }, 250);
 }
@@ -1427,7 +1430,7 @@ function finishRound(result) {
     game.streak = 0;
   }
 
-  $("hud-score").textContent = "Pontuação: " + game.score;
+  $("hud-score").textContent = game.score + " pontos";
   $("progress-bar").style.width = ((game.index + 1) / game.roundsTotal * 100) + "%";
 
   // Encerra a entrada de respostas, mantendo a audição disponível.

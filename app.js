@@ -494,7 +494,8 @@ function handleSpotifyRedirect() {
   });
 }
 
-function spotifyApi(path) {
+function spotifyApi(path, attempt) {
+  attempt = attempt || 0;
   if (!state.spotifyToken || Date.now() > state.spotifyTokenExpiresAt) {
     disconnectSpotify();
     return Promise.reject(new Error("Sessão do Spotify expirada. Conecte novamente."));
@@ -507,7 +508,16 @@ function spotifyApi(path) {
       throw new Error("Sessão do Spotify expirada. Conecte novamente.");
     }
     if (!response.ok) {
-      throw new Error("O Spotify retornou o código " + response.status + ".");
+      var transient = [429, 500, 502, 503, 504].indexOf(response.status) !== -1;
+      if (transient && attempt < 3) {
+        var retryAfter = parseInt(response.headers.get("Retry-After"), 10);
+        var delay = isNaN(retryAfter) ? 1200 * (attempt + 1) : Math.min(retryAfter * 1000, 8000);
+        return new Promise(function (resolve) { setTimeout(resolve, delay); })
+          .then(function () { return spotifyApi(path, attempt + 1); });
+      }
+      throw new Error(transient
+        ? "O Spotify está temporariamente indisponível. Aguarde alguns instantes e tente novamente."
+        : "O Spotify retornou o código " + response.status + ".");
     }
     return response.json();
   });
@@ -592,7 +602,8 @@ function loadSpotifyLibrary() {
       return;
     }
     playlists.forEach(function (playlist) {
-      var total = playlist.tracks ? playlist.tracks.total : 0;
+      var total = playlist.items && typeof playlist.items.total === "number" ? playlist.items.total
+        : (playlist.tracks ? playlist.tracks.total : 0);
       renderSourceButton(list, playlist.name, total + " faixas", function () {
         selectSpotifyPlaylist(playlist);
       });
@@ -618,11 +629,16 @@ function loadSpotifyLibrary() {
     });
   });
 
-  return Promise.all([playlistsPromise, topArtistsPromise]).then(function () {
+  return Promise.allSettled([playlistsPromise, topArtistsPromise]).then(function (results) {
+    var failures = results.filter(function (r) { return r.status === "rejected"; });
+    if (failures.length === results.length) {
+      setStatus("spotify-status", "Não foi possível carregar os dados do Spotify. " + failures[0].reason.message);
+      return;
+    }
     $("spotify-library").hidden = false;
-    setStatus("spotify-status", "Conta conectada. Selecione uma playlist, um artista mais ouvido ou as faixas mais ouvidas.");
-  }).catch(function (error) {
-    setStatus("spotify-status", "Não foi possível carregar os dados do Spotify. " + error.message);
+    setStatus("spotify-status", failures.length
+      ? "Conta conectada, mas parte dos dados não pôde ser carregada agora. Selecione uma das opções disponíveis ou tente novamente."
+      : "Conta conectada. Selecione uma playlist, um artista mais ouvido ou as faixas mais ouvidas.");
   });
 }
 

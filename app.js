@@ -1014,6 +1014,7 @@ function renderRound() {
   $("hud-score").textContent = game.score + " pontos";
   $("hud-timer").textContent = "1:00";
   $("skip-round").hidden = false;
+  $("answer-form").hidden = false;
   $("progress-bar").style.width = (game.index / game.roundsTotal * 100) + "%";
   updateBonusBar(0);
   $("game-mode-label").textContent = mode.label;
@@ -1494,6 +1495,7 @@ function finishRound(result) {
   if (current.answered) return;
   current.answered = true;
   $("skip-round").hidden = true;
+  $("answer-form").hidden = true;
   if (result.timeout) {
     $("hud-timer").textContent = "0:00";
     updateBonusBar(ROUND_TIME_LIMIT_SECONDS);

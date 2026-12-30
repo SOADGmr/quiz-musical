@@ -677,3 +677,17 @@ fieldset.card .option:first-of-type { margin-top: 14px; }
   .result-stats dt { font-size: 0.76rem; }
   #mode-options .option .option-note { display: block; margin-left: 0; }
 }
+
+/* Sem sombra em nenhum botão */
+.btn, .play-button, .alternative, .hint-button, .source-item,
+#next-round, #result-again { box-shadow: none !important; }
+
+/* Respondido: campo some, Próxima rodada assume o rodapé fixo */
+#next-round {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  width: min(520px, calc(100% - 36px));
+  z-index: 20;
+}

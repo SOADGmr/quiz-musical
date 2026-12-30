@@ -446,6 +446,10 @@ fieldset.card .option:first-of-type { margin-top: 14px; }
 }
 .alternative:hover { border-color: var(--accent); background: var(--accent-soft); }
 
+.skip-row { margin-top: 18px; text-align: center; }
+#skip-round { color: var(--muted); }
+#skip-round:hover { color: var(--error); border-color: var(--error); }
+
 /* Dicas */
 #hints-area { margin-top: 26px; }
 .hints-title {

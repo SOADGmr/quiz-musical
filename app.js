@@ -7,7 +7,8 @@
 
 var CONFIG = window.QUIZ_CONFIG || {};
 var BASE_POINTS = 100;
-var SPEED_WINDOW_SECONDS = 30;
+var SPEED_WINDOW_SECONDS = 60;
+var ROUND_TIME_LIMIT_SECONDS = 60;
 var SPEED_BONUS_MAX = 40;
 var PREVIEW_CACHE_KEY = "quiz-musical-preview-cache-v1";
 var SPOTIFY_TOKEN_KEY = "quiz-musical-spotify-token";
@@ -1011,7 +1012,8 @@ function renderRound() {
   stopAudio();
   $("hud-round").textContent = "Rodada " + (game.index + 1) + "/" + game.roundsTotal;
   $("hud-score").textContent = game.score + " pontos";
-  $("hud-timer").textContent = "0:00";
+  $("hud-timer").textContent = "1:00";
+  $("skip-round").hidden = false;
   $("progress-bar").style.width = (game.index / game.roundsTotal * 100) + "%";
   updateBonusBar(0);
   $("game-mode-label").textContent = mode.label;
@@ -1235,8 +1237,12 @@ function startTimerDisplay() {
     var current = state.game.current;
     if (current.startedAt && !current.answered) {
       var elapsed = (Date.now() - current.startedAt) / 1000;
-      $("hud-timer").textContent = formatSeconds(elapsed);
+      $("hud-timer").textContent =
+        formatSeconds(Math.max(0, ROUND_TIME_LIMIT_SECONDS - elapsed));
       updateBonusBar(elapsed);
+      if (elapsed >= ROUND_TIME_LIMIT_SECONDS) {
+        finishRound({ factor: 0, isHit: false, mediumDetail: null, guessText: null, timeout: true });
+      }
     }
   }, 100);
 }
@@ -1456,6 +1462,11 @@ function finishRound(result) {
   var current = game.current;
   if (current.answered) return;
   current.answered = true;
+  $("skip-round").hidden = true;
+  if (result.timeout) {
+    $("hud-timer").textContent = "0:00";
+    updateBonusBar(ROUND_TIME_LIMIT_SECONDS);
+  }
 
   var round = game.rounds[game.index];
   var track = round.track;
@@ -1505,7 +1516,13 @@ function finishRound(result) {
   }
 
   var title = $("reveal-title");
-  if (result.factor >= 1) {
+  if (result.timeout) {
+    title.textContent = "Tempo esgotado.";
+    title.className = "is-wrong";
+  } else if (result.skipped) {
+    title.textContent = "Rodada pulada.";
+    title.className = "is-wrong";
+  } else if (result.factor >= 1) {
     title.textContent = "Resposta correta.";
     title.className = "is-correct";
   } else if (result.factor > 0) {
@@ -1779,6 +1796,10 @@ function init() {
   });
 
   $("next-round").addEventListener("click", nextRound);
+  $("skip-round").addEventListener("click", function () {
+    if (!state.game || state.game.current.answered) return;
+    finishRound({ factor: 0, isHit: false, mediumDetail: null, guessText: null, skipped: true });
+  });
   $("result-again").addEventListener("click", function () {
     showView("config");
     startGame();

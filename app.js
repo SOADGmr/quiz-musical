@@ -72,6 +72,20 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
+function showLoading(title, detail) {
+  $("loading-title").textContent = title;
+  $("loading-detail").textContent = detail || "";
+  $("loading-overlay").hidden = false;
+  document.body.classList.add("is-loading");
+}
+function updateLoading(detail) {
+  $("loading-detail").textContent = detail || "";
+}
+function hideLoading() {
+  $("loading-overlay").hidden = true;
+  document.body.classList.remove("is-loading");
+}
+
 function setStatus(id, message) {
   $(id).textContent = message || "";
 }
@@ -624,7 +638,11 @@ function loadSpotifyLibrary() {
       list.appendChild(li);
       return;
     }
-    playlists.forEach(function (playlist) {
+    playlists.slice().sort(function (a, b) {
+      var totalA = a.items && typeof a.items.total === "number" ? a.items.total : (a.tracks ? a.tracks.total : 0);
+      var totalB = b.items && typeof b.items.total === "number" ? b.items.total : (b.tracks ? b.tracks.total : 0);
+      return totalB - totalA;
+    }).forEach(function (playlist) {
       var total = playlist.items && typeof playlist.items.total === "number" ? playlist.items.total
         : (playlist.tracks ? playlist.tracks.total : 0);
       renderSourceButton(list, playlist.name, total + " faixas", function () {
@@ -666,7 +684,7 @@ function loadSpotifyLibrary() {
 }
 
 function selectSpotifyPlaylist(playlist) {
-  setStatus("spotify-status", "Carregando as faixas da playlist selecionada.");
+  showLoading("Carregando a playlist", playlist.name);
   loadAllPages("/playlists/" + encodeURIComponent(playlist.id) + "/items?limit=100", 500)
     .catch(function () {
       return loadAllPages("/playlists/" + encodeURIComponent(playlist.id) + "/tracks?limit=100", 500);
@@ -677,9 +695,11 @@ function selectSpotifyPlaylist(playlist) {
       }).filter(Boolean);
       var tracks = normalizeSpotifyTracks(rawTracks);
       if (!tracks.length) {
+        hideLoading();
         setStatus("spotify-status", "A playlist selecionada não possui faixas utilizáveis.");
         return;
       }
+      hideLoading();
       setSource({
         kind: "spotify-playlist",
         label: "Playlist: " + playlist.name,
@@ -688,12 +708,13 @@ function selectSpotifyPlaylist(playlist) {
       });
     })
     .catch(function (error) {
+      hideLoading();
       setStatus("spotify-status", "Não foi possível carregar a playlist. " + error.message);
     });
 }
 
 function selectSpotifyArtist(artist) {
-  setStatus("spotify-status", "Carregando as faixas do artista selecionado.");
+  showLoading("Carregando o artista", artist.name);
   var query = encodeURIComponent('artist:"' + artist.name + '"');
   spotifyApi("/search?q=" + query + "&type=track&market=BR&limit=50")
     .then(function (data) {
@@ -702,9 +723,11 @@ function selectSpotifyArtist(artist) {
         return normalizeText(track.artist) === normalizeText(artist.name);
       });
       if (!tracks.length) {
+        hideLoading();
         setStatus("spotify-status", "Não foram encontradas faixas utilizáveis para este artista.");
         return;
       }
+      hideLoading();
       setSource({
         kind: "spotify-artist",
         label: "Artista mais ouvido: " + artist.name,
@@ -713,19 +736,22 @@ function selectSpotifyArtist(artist) {
       });
     })
     .catch(function (error) {
+      hideLoading();
       setStatus("spotify-status", "Não foi possível carregar as faixas do artista. " + error.message);
     });
 }
 
 function selectSpotifyTopTracks() {
-  setStatus("spotify-status", "Carregando as suas faixas mais ouvidas.");
+  showLoading("Carregando suas músicas", "Faixas mais ouvidas");
   spotifyApi("/me/top/tracks?time_range=medium_term&limit=50")
     .then(function (data) {
       var tracks = normalizeSpotifyTracks(data.items || []);
       if (!tracks.length) {
+        hideLoading();
         setStatus("spotify-status", "Ainda não há histórico suficiente de audição nesta conta.");
         return;
       }
+      hideLoading();
       setSource({
         kind: "spotify-top-tracks",
         label: "Minhas faixas mais ouvidas",
@@ -734,6 +760,7 @@ function selectSpotifyTopTracks() {
       });
     })
     .catch(function (error) {
+      hideLoading();
       setStatus("spotify-status", "Não foi possível carregar as faixas mais ouvidas. " + error.message);
     });
 }
@@ -921,13 +948,12 @@ function startGame() {
   var source = state.source;
 
   $("start-game").disabled = true;
-  setStatus("config-status", "Preparando a partida e verificando os trechos de áudio disponíveis.");
+  showLoading("Preparando a partida", "Verificando os trechos de áudio disponíveis.");
 
   prepareTracks(source, rounds, function (ready, needed, attempted) {
-    setStatus("config-status",
-      "Preparando a partida: " + ready + " de " + needed +
-      " trechos de áudio confirmados (" + attempted + " faixas verificadas).");
+    updateLoading(ready + " de " + needed + " trechos de áudio confirmados.");
   }).then(function (result) {
+    hideLoading();
     $("start-game").disabled = false;
     if (result.tracks.length < rounds) {
       setStatus("config-status",
@@ -938,9 +964,7 @@ function startGame() {
       return;
     }
 
-    state.lastPreparationNote = result.unavailable > 0
-      ? result.unavailable + " faixas verificadas não possuem preview correspondente e foram desconsideradas nesta partida."
-      : "";
+    state.lastPreparationNote = "";
 
     var sequence = buildModeSequence(modes, rounds);
     state.game = {
@@ -1029,7 +1053,7 @@ function renderRound() {
   if (mode.id === "album-cover") {
     figure.hidden = false;
     $("cover-image").src = track.cover || "icons/icon-512.png";
-    $("cover-caption").textContent = "Capa do álbum com desfoque aplicado. Comprar dicas reduz o desfoque.";
+    $("cover-caption").textContent = "";
     applyBlur();
   } else {
     figure.hidden = true;
@@ -1157,8 +1181,22 @@ function renderAudioOptions(round) {
 
 /* ---------- Áudio e cronômetro ---------- */
 
+var PREVIEW_SECONDS = { easy: 16, medium: 10, hard: 6 };
+var previewLimitTimer = null;
+
 function playPreview(url, optionLetter, isAutoplay) {
   var player = $("player");
+  if (previewLimitTimer) { window.clearInterval(previewLimitTimer); previewLimitTimer = null; }
+  var limit = state.game ? (PREVIEW_SECONDS[state.game.difficulty] || 10) : 30;
+  previewLimitTimer = window.setInterval(function () {
+    var current = state.game && state.game.current;
+    if (!current || current.answered) return;
+    if (!player.paused && player.currentTime >= limit) {
+      player.pause();
+      player.currentTime = 0;
+      updateAudioToggle();
+    }
+  }, 100);
   if (player.getAttribute("src") !== url) {
     player.src = url;
   }
@@ -1287,13 +1325,15 @@ function buildHints(round) {
 
   if (!isAudioChoice) hints.push({
     id: "structure",
-    label: "Número de palavras e caracteres",
-    cost: 5,
+    label: "Formato da resposta",
+    cost: 10,
     reveal: function () {
+      var format = answer.trim().split(/\s+/).map(function (word) {
+        return word.replace(/[A-Za-zÀ-ÖØ-öø-ÿ]/g, "_");
+      }).join("  ");
       var words = answer.trim().split(/\s+/).length;
-      var characters = answer.replace(/\s/g, "").length;
-      return "A resposta possui " + words + (words === 1 ? " palavra" : " palavras") +
-        " e " + characters + " caracteres, sem contar os espaços.";
+      return "Formato da resposta: " + format + " (" + words +
+        (words === 1 ? " palavra" : " palavras") + ").";
     }
   });
 
@@ -1343,13 +1383,13 @@ function buildHints(round) {
       repeatable: true,
       reveal: function () {
         var blur = state.game.current.blur;
-        return blur <= 0
-          ? "O desfoque da capa foi removido."
-          : "O desfoque da capa foi reduzido. Comprar novamente reduz ainda mais.";
+        return blur <= 8
+          ? "O desfoque da capa chegou ao mínimo permitido."
+          : "O desfoque da capa foi reduzido. Comprar novamente reduz ainda mais, até o mínimo permitido.";
       },
       apply: function () {
         var current = state.game.current;
-        current.blur = Math.max(0, (current.blur === null ? 26 : current.blur) - 7);
+        current.blur = Math.max(8, (current.blur === null ? 26 : current.blur) - 6);
       }
     });
   }
@@ -1360,13 +1400,13 @@ function buildHints(round) {
       label: "Capa do álbum desfocada",
       cost: 10,
       reveal: function () {
-        return "A capa do álbum foi exibida com desfoque. Comprar outras dicas reduz o desfoque.";
+        return "A capa do álbum foi exibida com desfoque.";
       },
       apply: function () {
         var current = state.game.current;
         $("cover-figure").hidden = false;
         $("cover-image").src = track.cover;
-        $("cover-caption").textContent = "Capa do álbum com desfoque aplicado.";
+        $("cover-caption").textContent = "";
         if (current.blur === null) current.blur = 18;
       }
     });
@@ -1420,16 +1460,16 @@ function buyHint(hint, button) {
   var current = game.current;
   if (current.answered) return;
   if (!hint.repeatable && current.usedHints[hint.id]) return;
-  if (hint.id === "unblur" && current.blur !== null && current.blur <= 0) return;
+  if (hint.id === "unblur" && current.blur !== null && current.blur <= 8) return;
   current.usedHints[hint.id] = true;
   current.hintCost += hint.cost;
 
   if (hint.apply) hint.apply();
 
   if (hint.repeatable) {
-    if (current.blur !== null && current.blur <= 0) {
+    if (current.blur !== null && current.blur <= 8) {
       button.disabled = true;
-      button.textContent = hint.label + " (utilizada)";
+      button.textContent = hint.label + " (mínimo atingido)";
     } else {
       button.textContent = hint.label + " (-" + hint.cost + " pontos)";
     }
@@ -1760,8 +1800,9 @@ function init() {
       var list = $("artist-results");
       artists.forEach(function (artist) {
         renderSourceButton(list, artist.artistName, artist.primaryGenreName || "", function () {
-          setStatus("artist-search-status", "Carregando as faixas de " + artist.artistName + ". Aguarde.");
+          showLoading("Carregando o artista", artist.artistName);
           loadArtistTracks(artist).then(function (tracks) {
+            hideLoading();
             if (tracks.length < 4) {
               setStatus("artist-search-status",
                 "Foram encontradas apenas " + tracks.length +
@@ -1775,6 +1816,7 @@ function init() {
               tracks: tracks
             });
           }).catch(function () {
+            hideLoading();
             setStatus("artist-search-status",
               "Não foi possível carregar as faixas deste artista. Verifique a conexão e tente novamente.");
           });
